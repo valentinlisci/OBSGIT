@@ -27,6 +27,7 @@ services:
   # Grafana per visualizzazione
   grafana:
       image: grafana/grafana:9.5.15  # Una versione specifica nota per stabilità
+      container_name: tcos_grafana
       volumes:
         - ../data/grafana:/var/lib/grafana
         - ./grafana/provisioning:/etc/grafana/provisioning:ro
