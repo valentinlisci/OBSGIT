@@ -1,0 +1,108 @@
+services:
+  # Database PostgreSQL unificato per ManageIQ e Keycloak
+  postgres:
+    image: postgres:13
+    container_name: tcos_postgres
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres_password
+      POSTGRES_MULTIPLE_DATABASES: manageiq,keycloak
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+      - ./scripts/init-multiple-databases.sh:/docker-entrypoint-initdb.d/init-multiple-databases.sh
+    ports:
+      - "5432:5432"
+    networks:
+      - tcos_network
+
+  # Keycloak per autenticazione
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.3.4
+    container_name: tcos_keycloak
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin123
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: keycloak_password
+      KC_HEALTH_ENABLED: true
+      KC_HOSTNAME: keycloak
+      KC_HOSTNAME_PORT: 8443
+      KC_HOSTNAME_STRICT: false
+      KC_HOSTNAME_STRICT_HTTPS: false
+      KC_HTTPS_CERTIFICATE_FILE: /etc/ssl/certs/keycloak.crt
+      KC_HTTPS_CERTIFICATE_KEY_FILE: /etc/ssl/private/keycloak.key
+    ports:
+      - "8443:8443"
+      - "9000:9000"
+    depends_on:
+      - postgres
+    networks:
+      - tcos_network
+    volumes:
+      - ./data/ssl/keycloak.crt:/etc/ssl/certs/keycloak.crt:ro
+      - ./data/ssl/keycloak.key:/etc/ssl/private/keycloak.key:ro
+      - ./persistence/keycloak/themes/tim-keycloak-theme.jar:/opt/keycloak/providers/tim-keycloak-theme.jar:ro
+      - ./persistence/keycloak/themes/email-test:/opt/keycloak/themes/email-test:ro
+      - ./scripts/keycloak-config:/opt/keycloak/data/import:ro
+    command:
+      - start
+      - --import-realm
+      - --health-enabled=true
+      - --spi-theme-cache-themes=false
+      - --spi-theme-cache-templates=false
+      - --log-level=org.keycloak.theme:DEBUG      
+
+  # ManageIQ
+  manageiq:
+    image: manageiq/manageiq:radjabov-1
+    container_name: tcos_manageiq
+    privileged: true
+    environment:
+      DATABASE_URL: postgresql://manageiq:manageiq_password@postgres:5432/manageiq
+      MIQ_DB_HOSTNAME: postgres
+      MIQ_DB_USERNAME: manageiq
+      MIQ_DB_PASSWORD: manageiq_password
+      MIQ_DB_NAME: manageiq
+      EVM_RAILS_LOG_LEVEL: info
+      DISABLE_DATABASE_ENVIRONMENT_CHECK: 1
+      BINDING_ADDRESS: 0.0.0.0
+      RAILS_SERVE_STATIC_FILES: "true"
+      RAILS_ENV: development
+      MIQ_HTTPS: "true"
+      MIQ_SSL_CERT_PATH: "/etc/ssl/certs/manageiq.crt"
+      MIQ_SSL_KEY_PATH: "/etc/ssl/private/manageiq.key"
+      MIQ_PASSWORD_KEY: "developkey"
+      SESSION_TIMEOUT_INTERVAL: "3600.seconds"
+      OIDC_CLAIM_GROUPS: "groups"
+    ports:
+      - "3443:443"
+    depends_on:
+      - postgres
+      - keycloak
+    volumes:
+      - ./data/ssl/manageiq.crt:/etc/ssl/certs/manageiq.crt:ro
+      - ./data/ssl/manageiq.key:/etc/ssl/private/manageiq.key:ro
+      - ./scripts/manageiq-config:/opt/manageiq/config:ro
+    networks:
+      - tcos_network
+
+  # UI Leggera per Postgres
+  adminer:
+    image: adminer
+    restart: always
+    ports:
+      - "8081:8080"
+    depends_on:
+      - postgres
+    networks:
+      - tcos_network
+
+networks:
+  tcos_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16

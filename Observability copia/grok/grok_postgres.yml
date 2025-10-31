@@ -1,0 +1,23 @@
+global:
+  config_version: 2
+
+input:
+  type: file
+  path: /var/log/postgresql/postgresql.log
+  readall: true
+  fail_on_missing_logfile: false
+
+grok:
+  patterns_dir: /etc/grok_patterns
+
+metrics:
+  - type: counter
+    name: postgres_connection_failures_total
+    help: Numero di tentativi di connessione falliti
+    match: '%{POSTGRES_CONNECTION_FAILURE_LOG}'
+    labels:
+      reason: '{{.reason}}'
+      client: '{{.client}}'
+
+server:
+  port: 9145

@@ -1,0 +1,22 @@
+groups:
+  - name: manageiq_alerts
+    rules:
+      # Alert se ManageIQ non risponde
+      - alert: ManageIQDown
+        expr: probe_success{instance="https://manageiq:443"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "ManageIQ non raggiungibile"
+          description: "Il servizio ManageIQ non risponde da più di 1 minuto"
+
+      # Alert per problemi PostgreSQL
+      - alert: PostgreSQLDown
+        expr: probe_success{job="blackbox_postgres_tcp"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "PostgreSQL non raggiungibile"
+          description: "Il database PostgreSQL non è accessibile"

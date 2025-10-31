@@ -1,0 +1,68 @@
+services:
+  # Postgres Exporter per metriche database
+  postgres-exporter:
+    image: quay.io/prometheuscommunity/postgres-exporter
+    container_name: tcos_postgres_exporter
+    environment:
+      DATA_SOURCE_NAME: "postgresql://postgres:postgres_password@postgres:5432/postgres?sslmode=disable"
+    ports:
+      - "9187:9187"
+    networks:
+      - tcos_network
+
+  # Prometheus per raccolta metriche
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: tcos_prometheus
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ../data/prometheus:/prometheus
+    ports:
+      - "9090:9090"
+    networks:
+      - tcos_network
+
+  
+  # Grafana per visualizzazione
+  grafana:
+      image: grafana/grafana:9.5.15  # Una versione specifica nota per stabilità
+      volumes:
+        - ../data/grafana:/var/lib/grafana
+        - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      environment:
+        - GF_SECURITY_ADMIN_USER=admin
+        - GF_SECURITY_ADMIN_PASSWORD=admin123
+      ports:
+        - "3000:3000"
+      networks:
+        - tcos_network
+  # Blackbox Exporter per monitoraggio esterno
+  blackbox:
+    image: prom/blackbox-exporter:latest
+    container_name: tcos_blackbox
+    volumes:
+      - ./blackbox/config.yml:/etc/blackbox_exporter/config.yml:ro
+    ports:
+      - "9115:9115"
+    networks:
+      - tcos_network
+
+  # Grok Exporter per ManageIQ e PostgreSQL
+  grok:
+    build: 
+      context: ./grok
+      dockerfile: Dockerfile
+    container_name: tcos_grok
+    volumes:
+      - ../data/manageiq/log:/var/log/manageiq:ro
+      - ../data/postgres/log:/var/log/postgresql:ro
+    ports:
+      - "9144:9144"
+      - "9145:9145"
+    networks:
+      - tcos_network
+
+networks:
+  tcos_network:
+    external: true

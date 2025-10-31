@@ -1,0 +1,55 @@
+global:
+  config_version: 2
+
+# Input per ManageIQ
+input_0:
+  type: file
+  path: /var/log/manageiq/evm.log
+  readall: true
+  fail_on_missing_logfile: false
+
+# Input per PostgreSQL
+input_1:
+  type: file
+  path: /var/log/postgresql/postgresql.log
+  readall: true
+  fail_on_missing_logfile: false
+
+grok:
+  patterns_dir: /etc/grok_patterns
+
+metrics:
+  # Metriche ManageIQ
+  - type: counter
+    name: manageiq_log_lines_total
+    help: Numero totale di linee di log ManageIQ per livello
+    input: 0
+    match: '%{MANAGEIQ_LOG_ENTRY}'
+    labels:
+      level: '{{.level}}'
+
+  - type: counter
+    name: manageiq_exceptions_total
+    help: Numero totale di eccezioni o errori nei log di ManageIQ
+    input: 0
+    match: '%{MANAGEIQ_EXCEPTION_LOG}'
+    labels:
+      level: '{{.level}}'
+
+  # Metriche PostgreSQL
+  - type: counter
+    name: postgres_log_lines_total
+    help: Numero totale di linee di log PostgreSQL
+    input: 1
+    match: '%{POSTGRES_LOG_LINE}'
+    labels:
+      level: '{{.level}}'
+
+  - type: counter
+    name: postgres_startup_total
+    help: Numero di avvii del server PostgreSQL
+    input: 1
+    match: '%{POSTGRES_STARTUP_LOG}'
+
+server:
+  port: 9144

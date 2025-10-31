@@ -1,0 +1,17 @@
+# Pattern base
+YEAR (?>\d\d){1,2}
+MONTHNUM (?:0?[1-9]|1[0-2])
+MONTHDAY (?:(?:0?[1-9])|(?:[12][0-9])|(?:3[01]))
+HOUR (?:2[0123]|[01]?[0-9])
+MINUTE (?:[0-5][0-9])
+SECOND (?:(?:[0-5]?[0-9]|60)(?:[:.,][0-9]+)?)
+TIMESTAMP_ISO8601 %{YEAR}-%{MONTHNUM}-%{MONTHDAY}[ T]%{HOUR}:%{MINUTE}(?::%{SECOND})?
+
+# Log line base
+POSTGRES_LOG_LINE %{TIMESTAMP_ISO8601:timestamp} \[%{NUMBER:pid}\] %{WORD:level}: %{GREEDYDATA:message}
+
+# Startup log
+POSTGRES_STARTUP_LOG %{POSTGRES_LOG_LINE}(?=.*database system is ready to accept connections)
+
+# Connection failure log
+POSTGRES_CONNECTION_FAILURE_LOG %{POSTGRES_LOG_LINE} connection failed for (?<reason>[^:]+): connection from (?<client>[^ ]+)
